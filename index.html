@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 24%22%3E%3Ccircle cx=%2212%22 cy=%2213%22 r=%229%22 fill=%22%23faf9f3%22 stroke=%22%233d352c%22 stroke-width=%221.6%22/%3E%3Cpath d=%22M12 13 L16 8.5%22 stroke=%22%23a34724%22 stroke-width=%221.8%22 stroke-linecap=%22round%22/%3E%3C/svg%3E"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<meta name="description" content="造物手记 VOL.26 · 三条分支各自长大——一次真实三线合并的走查：10 个真实提交、15 个冲突文件的归属决策、31 项测试抓出的两处引用断裂。三方合并算法逐行真算，七段确定性小样。"/>
+<title>三条分支各自长大 · 造物手记 VOL.26</title>
+<link rel="stylesheet" href="style.css"/>
+</head>
+<body>
+<div class="progress" id="progress"></div>
+<div class="wrap">
+<header class="masthead">
+  <div class="brand"><span class="brand-mark"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="9" stroke="#3d352c" stroke-width="1.6"/><path d="M12 13 L16 8.5" stroke="#a34724" stroke-width="1.8" stroke-linecap="round"/></svg></span>造物手记 <small>VOL.26</small></div>
+  <nav class="edition"><span class="pack"><span class="pack-dot"></span>目录 ↓</span></nav>
+</header>
+
+<section class="hero">
+  <div>
+    <p class="eyebrow"><span>CONFLUENCE / 三线合流</span>BOARD 26 · 2026.11 · FIELD NOTES · 一次真实三线合并的走查</p>
+    <h1>三条分支<em>各自长大</em><span class="sub">同一段话被三个作者各自重写，git 能告诉你哪里撞了，不能替你决定谁留下——15 个冲突文件的归属是拍板，不是计算。</span></h1>
+    <div class="dek-wrap">
+      <p class="dek-tag">FIELD NOTES</p>
+      <p class="dek">本篇不引用任何一条虚构的冲突。全部标本来自 2026-11-29 上午的一次真实合并：一个 skill 仓库从 v1.0 分叉 6 天，长出三条互不知情的线（<b>8 文件、16 文件、49 文件</b>），<b>15 个冲突文件</b>逐个归属，<b>31 项测试</b>当场抓出两处人眼放过的错误。三条线为什么能安静长大、git 到底怎么判冲突、删掉的分支去哪了——七站走查，七段确定性互动，三方合并算法逐行真算。</p>
+    </div>
+    <div class="hero-meta">
+      <span class="pill">分叉 <b>6 天</b> · 三条线</span>
+      <span class="pill">冲突文件 <b>6 + 9</b> 个</span>
+      <span class="pill">测试 <b>31 项</b> · 抓出 <b>2 个真错</b></span>
+      <span class="pill">终局 <b>55 文件</b> · <b>1 条 main</b></span>
+    </div>
+  </div>
+  <figure class="art">
+    <div class="screen"><div class="screen-img"><img src="assets/cover.webp" alt="三条分支从同一源头分叉又合流的插画" loading="eager"/></div>
+      <div class="tc-bar"><span class="tc">FIG. COVER · 一个源头、三条支线与一次合流</span><span>INK &amp; GOUACHE / 2026</span></div>
+    </div>
+    <figcaption><span><b>FIG. COVER</b> 插画经 GPT 系图像模型生成，是主题图不是数据图——真实的提交图在下面第一章的 FIG. A 里，每个节点都挂着可回溯的哈希。</span><span>CONFLUENCE / 2026</span></figcaption>
+  </figure>
+</section>
+
+<section class="stats"><div class="stats-inner">
+  <div class="stat"><b>07</b><span>章<br/>七站走完一次合并</span></div>
+  <div class="stat"><b>07</b><span>段互动<br/>全部确定性重放</span></div>
+  <div class="stat"><b>10</b><span>个真实提交<br/>哈希原样进正文</span></div>
+  <div class="stat"><b>0</b><span>个虚构冲突<br/>标本只有一个仓库</span></div>
+</div></section>
+
+<section class="opening">
+  <p class="lead">同一个 README 三个人各自重写了一遍、精心搬好的目录在合并时撞得稀碎、测试全绿仓库却装不出来、删掉的分支里还有没有没救回来的东西——每一件都在合并日集中爆发。合并不难，难的是把「文本对不上」当成「语义该归谁」来决策。</p>
+  <p class="lead">本篇沿一次真实的三线合并走七站：先看分叉怎么安静长出来，再拆 git 的三方合并算法，然后是归属原则、搬家时序、测试守门、删枝与历史，最后收成一张可复用的合并工作单。</p>
+  <div class="scope">
+    <p><b>标本</b> portfolio-source-reader-skill（StarrySea1412，公开仓）：分叉点 v1.0 <code>0da4727</code>（2026-11-23 14:57，8 文件）→ 三条线各自推进 → 2026-11-29 09:57–10:03 三次合并收拢为 55 文件单 main。</p>
+    <p><b>冲突</b> 合并①（证据层）6 个文件冲突；合并②（评测+MCP）9 个文件冲突；全部逐文件手工归属，没有一个交给自动工具。</p>
+    <p><b>测试</b> 发现与安装 23 项 + 对照评测 8 项；目录重排后两处真错由测试当场抓出，修复后全绿。</p>
+    <p><b>确定性</b> 七段小样无随机：提交图照抄真实哈希与日期，diff3 逐行真算，全部可重置重放。</p>
+  </div>
+</section>
+
+<section class="toc">
+  <p class="toc-head">CONTENTS · 七站</p>
+  <p class="toc-line">FORK → CONFLICT → POLICY → ORDER → PROOF → PRUNE → RUNBOOK</p>
+  <div class="toc-list">
+  <p><b>01</b> 同一个源头 —— 一个 v1.0 和三条各自完整的线，6 天里谁也没打扰谁</p>
+  <p><b>02</b> 冲突长什么样 —— git 只看行区间，三个重写全撞在一段</p>
+  <p><b>03</b> 归属原则 —— 文档取最新、基础设施全收、增量逐条织入</p>
+  <p><b>04</b> 重排放最后 —— 边合边搬家，rename 撞 modify 会加倍冲突</p>
+  <p><b>05</b> 测试说话 —— 31 项测试抓出人眼放过的两处引用断裂</p>
+  <p><b>06</b> 删枝不丢史 —— 删的是标签不是提交，可达性决定生死</p>
+  <p><b>07</b> 合并工作单 —— 七步收成一张单子，下次直接用</p>
+  <p class="rule-hint">速查卡：如果只带走 7 句 → <a href="#epilogue">MERGE 01–07</a></p>
+  </div>
+</section>
+<section class="chapter" id="ch1">
+  <div class="ch-head"><span class="ch-num">01</span><h2 class="ch-title">同一个源头 <small>FORK</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">三条线不是谁「拉」出来的，是三条各自完整的工作，从同一个提交各自往前走了 6 天。先把 10 个真实提交摊在一张表上。</p>
+    <div class="tablewrap"><table>
+      <tr><th>提交</th><th>时间</th><th>线</th><th>做了什么</th><th>改动</th></tr>
+      <tr><td><code>0da4727</code></td><td>11-23 14:57</td><td>v1.0（分叉点）</td><td>skill 初版：SKILL + 3 篇参考文档 + 示例地图</td><td>8 文件</td></tr>
+      <tr><td><code>c258d3e</code></td><td>11-23 17:21</td><td>evidence-first</td><td>取材流程重写为可验证口径</td><td>+625 / −533</td></tr>
+      <tr><td><code>9817671</code></td><td>11-23 19:38</td><td>evidence-first</td><td>加 MCP 证据服务 + 评测夹具</td><td>+394，共 49 文件</td></tr>
+      <tr><td><code>0565754</code></td><td>11-24 13:53</td><td>codex 证据层</td><td>提取归属证据 + 发现助手脚本</td><td>+1,244 / −492</td></tr>
+      <tr><td><code>ae0730e</code></td><td>11-25 00:23</td><td>codex 证据层</td><td>文档改写 + 安装测试</td><td>共 16 文件</td></tr>
+      <tr><td><code>a696e37</code></td><td>11-27 11:42</td><td>main</td><td>六篇文档精简重写</td><td>+129 / −505</td></tr>
+      <tr><td><code>702a481</code></td><td>11-27 11:56</td><td>main</td><td>对照参考简历工作流</td><td>3 文件 +9 / −1</td></tr>
+      <tr><td><code>adf985e</code></td><td>11-29 09:57</td><td>合并①</td><td>证据层并回 main</td><td>6 文件冲突</td></tr>
+      <tr><td><code>15a204e</code></td><td>11-29 09:58</td><td>合并②</td><td>评测 + MCP 并回 main</td><td>9 文件冲突</td></tr>
+      <tr><td><code>2f83bb8</code></td><td>11-29 10:03</td><td>重排</td><td>目录重排 + 7 处引用同步</td><td>55 文件终局</td></tr>
+    </table></div>
+    <figure class="fig">
+      <svg viewBox="0 0 640 200" class="fig-svg" aria-label="三条分支的提交图">
+        <line x1="40" y1="100" x2="130" y2="100" class="gv-main"/>
+        <line x1="130" y1="100" x2="420" y2="40" class="gv-a"/>
+        <line x1="130" y1="100" x2="420" y2="100" class="gv-b"/>
+        <line x1="130" y1="100" x2="420" y2="160" class="gv-c"/>
+        <line x1="420" y1="40" x2="500" y2="100" class="gv-a"/>
+        <line x1="420" y1="100" x2="500" y2="100" class="gv-b"/>
+        <line x1="420" y1="160" x2="500" y2="100" class="gv-c"/>
+        <line x1="500" y1="100" x2="600" y2="100" class="gv-main"/>
+        <circle cx="40" cy="100" r="7" class="gn-base"/><circle cx="130" cy="100" r="5" class="gn-main"/>
+        <circle cx="220" cy="69" r="5" class="gn-a"/><circle cx="310" cy="55" r="5" class="gn-a"/><circle cx="420" cy="40" r="7" class="gn-a"/>
+        <circle cx="240" cy="100" r="5" class="gn-b"/><circle cx="330" cy="100" r="5" class="gn-b"/><circle cx="420" cy="100" r="7" class="gn-b"/>
+        <circle cx="220" cy="131" r="5" class="gn-c"/><circle cx="310" cy="145" r="5" class="gn-c"/><circle cx="420" cy="160" r="7" class="gn-c"/>
+        <circle cx="500" cy="100" r="8" class="gn-m"/><circle cx="600" cy="100" r="7" class="gn-main"/>
+        <text x="40" y="124" class="gt">v1.0 0da4727</text><text x="560" y="124" class="gt">main 2f83bb8</text>
+        <text x="428" y="32" class="gt ga">49 文件 · 11-23/24</text>
+        <text x="428" y="92" class="gt gb">16 文件 · 11-24/25</text>
+        <text x="428" y="176" class="gt gc">8→8 文件 · 11-27</text>
+        <text x="470" y="82" class="gt">merge①②</text>
+      </svg>
+      <p class="layers-cap"><b>FIG. A</b> · 真实提交图：节点位置按时间排布，哈希可回溯。合流点（merge commit）有两个 parent，三条线的历史都在 main 里。</p>
+    </figure>
+    <h3>01.1 · 为什么 6 天里谁也没报错</h3>
+    <p>分叉期间仓库的状态，用 git 自己的词汇描述是这样：<code>0da4727</code> 之后的 7 个功能提交，散落在 3 条分支上；每条分支只被它自己的提交推动，远端也是三条各推各的分支引用。git 从头到尾没有出手拦过任何一次。</p>
+    <div class="pull">分支不是一份代码拷贝，是一个<b>指向提交的指针</b>。创建分支零成本，分叉期间的「冲突」只在合并那一刻结算——债越拖越多，利息一直是零。</div>
+    <p>所以「安静长大 6 天」不是运气，是 git 的结算模型：<b>冲突在合并时结算，不在提交时结算</b>。三条线各自都是完整可用的 skill——evidence-first 有评测和 MCP，codex 有脚本和测试，main 有精简文档——谁也没有义务先看别人一眼。代价是合并日一次付清：15 个冲突文件。</p>
+    <div class="demo" id="d1">
+      <div class="demo-head"><span class="demo-tag">互动 01</span><span class="demo-title">分叉时间线 · 10 个真实提交照原样回放<span class="hint">播放或单步，看三条线怎么从同一点长出来</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn run" id="d1-play">播放</button><button class="ctl-btn" id="d1-step">单步</button><button class="ctl-btn ghost" id="d1-reset">复位</button></div>
+        <div class="term"><div class="term-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span>git log --graph --all（照抄真实仓库）</span></div>
+          <div class="readout" id="d1-out">点「播放」从头走这 6 天。</div>
+        </div>
+        <div class="readout" id="d1-read"></div>
+        <div class="hintline">节点按真实时间戳排布；每步显示哈希、日期、所在线和改动量。数字全部来自仓库 git log，没有一条编的。</div>
+      </div>
+      <div class="demo-foot">确定性：10 个提交的哈希、日期、增删行数照抄 portfolio-source-reader-skill 的 git log（2026-11-23 至 11-29），时间轴等距只为了看得清。值得看的点：合并①②发生在 1 分钟内——小步合并连着走；复位后再看一遍「三条线同时生长」的那几步。</div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="ch2">
+  <div class="ch-head"><span class="ch-num">02</span><h2 class="ch-title">冲突长什么样 <small>CONFLICT</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">git 合并时手里有三份输入：共同祖先（merge-base）、当前分支（ours）、要并进来的分支（theirs）。这次的 base 就是 v1.0 <code>0da4727</code>。它逐区块对比，判定规则只有一条：<b>两边都动了同一个区块，就挂冲突标记</b>。</p>
+    <h3>02.1 · 三份重写撞在同一段</h3>
+    <p>最典型的标本是 README 的第一句话。三条线各自把它重写了一遍，三个版本原文如下——先自己读一遍，猜猜哪两个会撞：</p>
+    <div class="tablewrap"><table class="tbl">
+      <tr><th>版本</th><th>README 第一段原文（未删节）</th></tr>
+      <tr><td>v1.0<br/>base</td><td>「给有多源项目（本地 + GitHub + Gitee + 档案）的工程师用的 agent skill：把散落的项目信息按 STAR 挖出来，产出可直接进简历/档案/面试准备的结构化素材。」</td></tr>
+      <tr><td>main<br/>ours</td><td>「从本地仓库、GitHub/Gitee 和项目档案提取可核对的个人贡献、技术栈和成果。用于更新投递简历、写项目档案或准备面试。」</td></tr>
+      <tr><td>codex<br/>theirs</td><td>「从本地仓库、GitHub/Gitee 和历史项目档案中采集经历素材，保留来源、版本、数字口径与个人贡献依据。输出可用于简历选材、项目复盘和面试准备。」</td></tr>
+    </table></div>
+    <p>答案是三个全撞：v1.0 那段被三条线<b>各自整段替换</b>，替换区域互相重叠，diff3 连试都不会试自动缝合，直接把三个标记竖起来 <code>&lt;&lt;&lt;&lt;&lt;&lt;&lt;</code> / <code>=======</code> / <code>&gt;&gt;&gt;&gt;&gt;&gt;&gt;</code>。合并① 6 个冲突文件（README、SKILL、4 篇参考文档、示例地图），合并② 又 9 个。</p>
+    <div class="note">先回答最可能的质疑：三份重写一定撞吗？不一定——如果三条线改的是 README 的不同章节（比如一个加安装、一个加 FAQ），diff3 会<b>自动缝合</b>，一次冲突都没有。撞的是「同一段话的归属」，而项目文档天然都在开头做同一件事：自我介绍。</div>
+        <figure class="art"><div class="screen"><div class="screen-img"><img src="assets/conflict.webp" alt="三方合并撞在同一段的插画" loading="lazy"/></div><div class="tc-bar"><span class="tc">FIG. B · 三个作者把同一段话各写了一遍</span><span>INK &amp; GOUACHE / 2026</span></div></div></figure>
+<h3>02.2 · 为什么 git 不能把三份重写缝成一份</h3>
+    <p>diff3 的判定材料只有<b>行区间</b>：两边改动是否触碰同一区块。它没有读者，只有 diff——「main 的版本代表最新方向」「codex 的版本更完整」这类判断，不存在于任何一行文本里。所以冲突解决不是合并的失败，而是<b>归属决策的入口</b>：git 把「这里有三个候选」如实报告，拍板留给知道背景的人。</p>
+    <div class="demo" id="d2">
+      <div class="demo-head"><span class="demo-tag">互动 02</span><span class="demo-title">三方合并台 · diff3 逐行真算<span class="hint">选一种冲突剧本，看算法怎么判；文本可改，实时重算</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn on" data-scene="apart">不相邻改动</button><button class="ctl-btn" data-scene="same">同段各改</button><button class="ctl-btn" data-scene="del">一边删一边改</button><button class="ctl-btn ghost" id="d2-reset">复位</button></div>
+        <div class="d2-grid" id="d2-grid">
+          <label>base（v1.0）<textarea id="d2-base" spellcheck="false"></textarea></label>
+          <label>ours（main 线）<textarea id="d2-ours" spellcheck="false"></textarea></label>
+          <label>theirs（另一条线）<textarea id="d2-theirs" spellcheck="false"></textarea></label>
+        </div>
+        <div class="term"><div class="term-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span>diff3 merge（本页逐行实算）</span></div>
+          <pre id="d2-out"></pre>
+        </div>
+        <div class="readout" id="d2-read"></div>
+      </div>
+      <div class="demo-foot">确定性：合并算法是 diff3 的逐行实现（最长公共子序列对齐 base→ours、base→theirs，再按区块叠合），脚本在 demos.js 里可审计。「一边删一边改」是 modify/delete 冲突——git 连内容冲突标记都不给，直接问你留不留这个文件。</div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="ch3">
+  <div class="ch-head"><span class="ch-num">03</span><h2 class="ch-title">归属原则 <small>POLICY</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">15 个冲突文件，真正要做的决策只有三条原则——先定原则，再逐文件执行，顺序反了就会变成 15 次心情表决。</p>
+    <div class="tablewrap"><table>
+      <tr><th>原则</th><th>适用对象</th><th>那次怎么执行</th></tr>
+      <tr><td><b>文档取最新</b></td><td>README、SKILL、4 篇参考文档、示例地图（7 个冲突文件）</td><td>以 11-27 精简版为骨架——它代表最新方向；codex 的结构化改写不整篇取，只取骨架装不下的部分</td></tr>
+      <tr><td><b>基础设施全收</b></td><td>脚本、测试、CI、.gitignore / .gitattributes</td><td>两边互不重叠且都是净增量，直接并集，零取舍</td></tr>
+      <tr><td><b>增量逐条织入</b></td><td>只有某条线才有的独有内容</td><td>证据规则引用 ×3 处、发现助手用法、MCP 段落、SOURCES.md 忽略行、对照评测指引——逐条找位置缝进主线版</td></tr>
+    </table></div>
+    <h3>03.1 · 织入清单，合并的隐形工作量</h3>
+    <p>「取哪边」只是半件事，另一半是<b>把落选版本的独有增量缝进胜出版本</b>。这次实际织入 6 项，每项都有来处和去处：</p>
+    <div class="tablewrap"><table>
+      <tr><th>来源（哪条线）</th><th>织入位置</th><th>内容</th></tr>
+      <tr><td>codex · evidence-rules.md（新文件）</td><td>SKILL 第 1、2 节 + star-template 顶部</td><td>名称与归属锚点、「写事实前读证据规则」</td></tr>
+      <tr><td>codex · scripts/discover_sources.py</td><td>SKILL 第 1 节 + 配套资源</td><td>只读发现助手的调用方式</td></tr>
+      <tr><td>evidence-first · mcp/README.md</td><td>README 新增「可选：用 MCP」节</td><td>受控取材服务与 skill 的分工</td></tr>
+      <tr><td>evidence-first · evals/README.md</td><td>README「验证」节</td><td>对照评测（用与不用 skill）</td></tr>
+      <tr><td>evidence-first · .gitignore</td><td>根 .gitignore</td><td>/SOURCES.md 防误提交</td></tr>
+      <tr><td>main · 对照参考简历</td><td>SKILL 第 3 节（已有）</td><td>702a481 的工作流，保住不丢</td></tr>
+    </table></div>
+    <p>两条提交 <code>adf985e</code>（合并①）与 <code>15a204e</code>（合并②）执行了这张清单：文档落到主线精简版，SKILL 和 README 各织入 5 处增量。</p>
+        <figure class="art"><div class="screen"><div class="screen-img"><img src="assets/policy.webp" alt="逐文件归属拍板的插画" loading="lazy"/></div><div class="tc-bar"><span class="tc">FIG. C · 归属是拍板：三类原则盖过 15 个文件</span><span>INK &amp; GOUACHE / 2026</span></div></div></figure>
+<h3>03.2 · 为什么不「每文件二选一，谁的新选谁」</h3>
+    <p>文件级二选一是最省事的方案，这次没有用它，因为代价是<b>静默丢失</b>：全取 codex 版 README，11-27 的三条示例 prompt 和对照简历工作流就没了——它们只存在于 main 版；全取 main 版 SKILL.md，发现助手和证据规则入口就断了——它们只在 codex 版被引用。「新」不是归属依据，<b>「这段该归谁」才是</b>，粒度在段落与 hunk，不在文件。</p>
+    <div class="demo" id="d3">
+      <div class="demo-head"><span class="demo-tag">互动 03</span><span class="demo-title">归属决策台 · 9 个冲突文件逐个拍板<span class="hint">每个文件三选一，交卷对照 11-29 的真实归属</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn run" id="d3-grade">交卷对照</button><button class="ctl-btn ghost" id="d3-reset">复位</button></div>
+        <div id="d3-files"></div>
+        <div class="readout" id="d3-read"></div>
+      </div>
+      <div class="demo-foot">确定性：9 个文件与三个选项来自合并②的真实冲突清单，「丢失物」映射照抄当天实际核对结果——选错时显示会静默丢掉的那块增量。值得看的坑：SKILL.md 没有一个「整篇取」的正确选项，正确答案只能是织入。</div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="ch4">
+  <div class="ch-head"><span class="ch-num">04</span><h2 class="ch-title">重排放最后 <small>ORDER</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">合并完还有第二件事：目录重排——示例地图从 assets/ 搬去 references/ 和模板作伴，评测演示资料归 evals/ 自包含，assets/ 目录整个消失。这个动作放在哪一步做，冲突的数量不一样。</p>
+    <h3>04.1 · 两种顺序，两本账</h3>
+    <p>「边合边理」听起来一步到位：合并冲突解决到一半，顺手把文件搬了。但搬家是 rename，git 靠<b>相似度启发式</b>探测改名；当对方分支在旧路径上改了内容，rename 与 modify 相遇，你同时要解「内容归属」和「目录归属」两层语义。这次实际选了「先合后理」：两个 merge commit 先收拢全部内容，重排单独一个提交 <code>2f83bb8</code>——搬 2 个文件、改 6 个文件里的 7 处引用，一次做完，测试当场验证。</p>
+    <div class="tablewrap"><table>
+      <tr><th>顺序</th><th>要解的冲突</th><th>每步的变量</th></tr>
+      <tr><td>边合边理（合并中搬家）</td><td>15 个内容冲突 + rename 撞 modify 的追加冲突</td><td>每步同时面对两层语义</td></tr>
+      <tr><td><b>先合后理（实际执行）</b></td><td>15 个内容冲突 → 重排 0 冲突（单线操作）</td><td>每步只剩一层语义</td></tr>
+    </table></div>
+    <h3>04.2 · 「一步到位」为什么反而更险</h3>
+    <p>把两层决策解耦，每层就只剩一个变量：合并时只想「内容归谁」，重排时只想「路径该在哪」。混在一起做，任何一处犹豫都要同时核对两个维度——而 rename 探测一旦误判，git 给你的提示远不如内容冲突直白。7 处引用同步（SKILL、README ×2、install.sh、安装测试、评测结果 README）之所以能一次改净，正是因为那一刻仓库里只有一条线、没有对冲的语义。</p>
+    <div class="demo" id="d4">
+      <div class="demo-head"><span class="demo-tag">互动 04</span><span class="demo-title">时序对台 · 两种顺序的账本<span class="hint">切换顺序，看冲突数和每步变量怎么变</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn on" id="d4-late">先合后理</button><button class="ctl-btn" id="d4-early">边合边理</button></div>
+        <div class="term"><div class="term-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span id="d4-cap">两种顺序 · 推演账本</span></div>
+          <pre id="d4-out"></pre>
+        </div>
+        <div class="readout" id="d4-read"></div>
+      </div>
+      <div class="demo-foot">确定性：账本按当天真实操作映射——「先合后理」的数字来自 2f83bb8 的 diff（2 搬 6 改），「边合边理」按 rename+modify 的叠加规则推演（7 处引用各自多出一次路径核对），标注为推演、非实测。值得看的坑：搬家本身永远零冲突——冲突全在「对方还在旧路径上写」。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chapter" id="ch5">
+  <div class="ch-head"><span class="ch-num">05</span><h2 class="ch-title">测试说话 <small>PROOF</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">重排完成，31 项测试（发现与安装 23 项 + 对照评测 8 项）一跑，抓出两处人眼放过的错误——两处都是「引用断裂」：单看每个文件都没毛病，跨文件的约定断了。</p>
+    <h3>05.1 · 两个真错的尸检</h3>
+    <p><b>错一：install.sh 的 cp 少了一个参数。</b>同步引用时用脚本批量替换，把 <code>assets</code> 从复制清单里删掉的同时，把 <code>references</code> 连同行尾续行符一起删了——安装出来的包缺整个 references/ 目录。抓它的是安装测试的<b>树快照对比</b>：包与安装产物逐文件比对，缺一个目录当场红。</p>
+    <p><b>错二：evals/check.py 还在复制 assets/。</b>评测台要给「用 skill 的 B 组」复制参考文档，清单里 assets/ 已被重排消失，copytree 直接 FileNotFoundError——8 项评测测试当场报 1 个 error。</p>
+    <div class="pull">冲突解完、链接也对过，为什么测试还能抓出东西？因为人工核对走的是<b>文件视角</b>，断裂发生在<b>文件对的视角</b>里——机器不看意图，只看事实：快照对比比出「包里少一棵目录树」，copytree 摸到「路径不存在」。</div>
+    <div class="demo" id="d5">
+      <div class="demo-head"><span class="demo-tag">互动 05</span><span class="demo-title">守门回放 · 绿→红→绿的真实三步<span class="hint">逐步点击，看真实测试输出怎么抓出两处断裂</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn" id="d5-s1">① 重排后首跑</button><button class="ctl-btn" id="d5-s2">② 两处修复</button><button class="ctl-btn" id="d5-s3">③ 复跑全绿</button><button class="ctl-btn ghost" id="d5-reset">复位</button></div>
+        <div class="term"><div class="term-bar"><span class="d"></span><span class="d"></span><span class="d"></span><span id="d5-cap">python -X utf8 -m unittest discover</span></div>
+          <pre id="d5-out">点击第一步，重放 2026-11-29 当天的真实输出。</pre>
+        </div>
+        <div class="readout" id="d5-read"></div>
+      </div>
+      <div class="demo-foot">确定性：三步输出照抄当天终端实录的摘录（unittest 的 FAIL 行、AssertionError 摘要与最终 OK）。值得看的点：错一的红不是「断言失败」而是整个 dict 对不上——树快照把缺失目录直接暴露成两份字典的差集。</div>
+    </div>
+  </div>
+</section>
+<section class="chapter" id="ch6">
+  <div class="ch-head"><span class="ch-num">06</span><h2 class="ch-title">删枝不丢史 <small>PRUNE</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">合并完，两条远端分支（<code>codex/source-reader-evidence-20261124</code>、<code>evidence-first</code>）和对应本地分支全部删除。删掉之后，三条线的工作还在吗？——全在。</p>
+    <h3>06.1 · 删的是标签，不是提交</h3>
+    <p>提交对象按<b>内容哈希</b>存储在对象库里，分支只是贴在某个提交上的名字。删分支删的是名字，不是对象。真正的生死线是<b>可达性</b>：从任何一个 ref 沿 parent 链摸得到，提交就活着；一个 ref 都摸不到，提交进入「不可达」状态，等垃圾回收（默认 gc 到期才物理清除，约 30 天起）。这次的顺序保证了安全：先合并、再删除——两个 merge commit 有两个 parent，三条线的历史全部接进 main，<code>git log --graph</code> 里三条线的颜色依然可辨。</p>
+    <div class="tablewrap"><table>
+      <tr><th>动作</th><th>删前</th><th>删后</th><th>变化</th></tr>
+      <tr><td>远端分支引用</td><td>3 条（main + codex/… + evidence-first）</td><td>1 条（main）</td><td>−2 个 ref</td></tr>
+      <tr><td>main 可达提交</td><td>10 个</td><td>10 个</td><td><b>0</b>（全在）</td></tr>
+      <tr><td>对象库里的提交</td><td>10 个</td><td>10 个</td><td><b>0</b>（没删对象）</td></tr>
+    </table></div>
+    <div class="note">先回答最可能的担心：那如果分支<b>没合并</b>就删了呢？提交会进入不可达，默认 30 天后可能被 gc 物理清除——救回来的窗口是 <code>git reflog</code> 和 <code>fsck --unreachable</code>，但窗口有期限。所以规矩只有一条：<b>先合再删</b>；确实要丢弃的，删之前记下顶端哈希。</div>
+    <div class="demo" id="d6">
+      <div class="demo-head"><span class="demo-tag">互动 06</span><span class="demo-title">删枝实验 · ref 与可达性<span class="hint">点删除，看 ref 怎么少、提交怎么一个不丢</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn run" id="d6-prune">删除两条分支</button><button class="ctl-btn ghost" id="d6-reset">复位</button></div>
+        <div class="stage" id="d6-stage"></div>
+        <div class="readout" id="d6-read"></div>
+      </div>
+      <div class="demo-foot">确定性：10 个节点与连线照抄真实提交图（FIG. A 同一份哈希数据），删除动作只移除 ref 标签。值得看的点：合流点的两个 parent 让三条线颜色在删除后依然完整——这就是「删枝不丢史」的机制本体。</div>
+    </div>
+  </div>
+</section>
+
+<section class="chapter" id="ch7">
+  <div class="ch-head"><span class="ch-num">07</span><h2 class="ch-title">合并工作单 <small>RUNBOOK</small></h2></div>
+  <div class="ch-body">
+    <p class="lede">七站走完，收成一张下次能直接用的单子。每一步后面挂着这次的真实命令或数字。</p>
+        <figure class="art"><div class="screen"><div class="screen-img"><img src="assets/runbook.webp" alt="合并工作单的插画" loading="lazy"/></div><div class="tc-bar"><span class="tc">FIG. D · 七步工作单，每步带真实回执</span><span>INK &amp; GOUACHE / 2026</span></div></div></figure>
+<div class="demo" id="d7">
+      <div class="demo-head"><span class="demo-tag">互动 07</span><span class="demo-title">合并工作单 · 七步带真实回执<span class="hint">逐项勾选，展开看当天的命令与输出摘要</span></span></div>
+      <div class="demo-body">
+        <div class="controls"><button class="ctl-btn ghost" id="d7-reset">清空勾选</button></div>
+        <div id="d7-list"></div>
+        <div class="readout" id="d7-read"></div>
+      </div>
+      <div class="demo-foot">确定性：每步的命令、哈希与数字照抄 2026-11-29 的执行记录；勾选状态只存本页内存，刷新即清空——这张单子的价值在顺序，不在打卡。</div>
+    </div>
+    <p>整场合并从 fetch 到推送删枝用了 40 分钟，其中真正的「解决冲突」不超过 15 分钟——剩下的时间都花在了<b>定原则、读三版、跑测试</b>上。这不是低效：归属决策的质量决定了后面所有步骤的返工量。</p>
+  </div>
+</section>
+<section class="epilogue" id="epilogue">
+  <p class="toc-head">速查卡 · 如果只带走 7 句</p>
+  <div class="rules">
+    <p class="rule"><b>MERGE 01 · 分支是指针不是拷贝。</b>分叉零成本，冲突在合并日一次结算——6 天安静的债，1 小时还清。</p>
+    <p class="rule"><b>MERGE 02 · git 只看行区间。</b>三份重写必撞在同一段自我介绍上，语义归属它管不了——冲突不是失败，是归属决策的入口。</p>
+    <p class="rule"><b>MERGE 03 · 先定原则再碰文件。</b>文档取最新、基础设施全收、增量逐条织入；粒度在段落与 hunk，不在文件。</p>
+    <p class="rule"><b>MERGE 04 · 搬家放最后。</b>rename 撞 modify 是自找的双层语义；先合流后重排，每步只剩一个变量。</p>
+    <p class="rule"><b>MERGE 05 · 测试是第二双眼睛。</b>31 项里的树快照对比和 copytree，抓出了人眼放过的两处引用断裂。</p>
+    <p class="rule"><b>MERGE 06 · 删分支删的是标签。</b>可达性决定生死：先合再删，merge commit 让三条线的历史永远从 main 摸得到。</p>
+    <p class="rule"><b>MERGE 07 · 小步合并可回退。</b>两个 merge commit 比一次大爆炸好翻案；推送后核对远端终局才算完。</p>
+  </div>
+  <p class="lead">这场合并里最费时间的动作，恰恰是最不像「合并」的动作：把三份自我介绍各读一遍，判断哪段归谁。git 能把三个候选如实摆到你面前，但它没有读者——<b>冲突解决的质量，取决于读的人</b>。写作当晚，本篇的标本仓库本身就是正文：10 个真实提交、15 个冲突文件的归属、两处测试抓出的断裂，全部原样进了这七站。</p>
+  <div class="limits"><p class="toc-head">这篇没解决的</p>
+    <p>三线以上的 octopus 合并与 <code>rererere</code> 记录重放未涉及；rename 探测的相似度阈值边界没有做定量实验；「AI 辅助语义合并」能信到什么程度没有数据——15 个冲突全部人工归属，没有一个交给自动工具，这不是立场，是这一次的样本量还不够写结论。</p>
+  </div>
+  <div class="links"><p class="toc-head">出处</p>
+    <p>git 文档 · merge 与 diff3 · <span class="dim">git-scm.com/docs/git-merge</span></p>
+    <p>Pro Git（2nd）· Distributed Workflows · <span class="dim">git-scm.com/book</span></p>
+    <p>git glossary · reachability · <span class="dim">git-scm.com/docs/gitglossary</span></p>
+    <p>标本仓库 · portfolio-source-reader-skill · <span class="dim">github.com/StarrySea1412/portfolio-source-reader-skill</span></p>
+  </div>
+</section>
+
+<footer class="site-foot">
+  <p class="foot-note">造物手记 VOL.26 · 三条分支各自长大</p>
+  <p class="foot-note">7 章 · 7 互动 · 10 个真实提交 · 2026.11 · starrysea</p>
+  <p class="foot-nav"><a href="https://starrysea1412.github.io/token-speedometer/">← VOL.25 给模型掐秒表</a> · <a href="https://starrysea1412.github.io/makers-notebook/">☰ 全系列目录</a></p>
+  <p class="foot-colophon">标本与口径：全部提交哈希、日期、增删行数与冲突清单来自 portfolio-source-reader-skill 的 git log 与合并现场（0da4727 · 2026-11-23 14:57 至 2f83bb8 · 2026-11-29 10:03）；两条分支各 2 个提交，三条线 6 天并行，合并① 6 个冲突文件、合并② 9 个，全部手工归属；测试 23+8 项，两处真实错误（install.sh cp 参数缺失、evals/check.py 复制已消失目录）由测试抓出并修复后全绿。互动 02 的 diff3 为逐行可审计实现；互动 04 的「边合边理」账本为推演并已标注；其余小样数据照抄实录。字体为 LXGW 文楷（OFL 许可，见 assets/fonts/OFL.txt）。插图由 GPT 系图像模型生成。</p>
+</footer>
+</div>
+<script src="demos.js"></script>
+</body>
+</html>
